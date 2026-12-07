@@ -1,0 +1,423 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\setmonofont{Latin Modern Mono}
+\usepackage{polyglossia}
+\setmainlanguage{french}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue!50!black,citecolor=black]{hyperref}
+
+\definecolor{todo}{RGB}{220,20,20}
+\newcommand{\acompleter}[1]{\textcolor{todo}{\textit{#1}}}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt}
+
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{black!4},
+  frame=single,rulecolor=\color{black!25},breaklines=true,columns=fullflexible,
+  keywordstyle=\color{blue!50!black},commentstyle=\color{green!40!black}\itshape,
+  showstringspaces=false,language=Python,xleftmargin=2pt,xrightmargin=2pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Projet F21 --- La force du dollar}
+\rhead{\small ENCG Settat --- S7}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\emergencystretch=3em
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%% PAGE DE GARDE %%%%%%%%%%%%%%%%%%%%%%%%
+\begin{titlepage}
+\thispagestyle{empty}
+\noindent
+\includegraphics[height=1.9cm]{logo_universite_hassan1.png}\hfill
+\includegraphics[height=2.2cm]{logo_encg_settat.png}
+
+\vspace{1.2cm}
+\begin{center}
+Université Hassan 1\textsuperscript{er} de Settat\\[2pt]
+{\large\bfseries École Nationale de Commerce et de Gestion de Settat}\\[2pt]
+\small ENCG Settat
+\end{center}
+
+\vspace{0.8cm}
+\noindent\rule{\textwidth}{0.6pt}
+\begin{center}
+\vspace{4pt}
+\small Cours BD \& DS : examen individuel (Partie B)\\[4pt]
+Rapport de projet de science des données appliqué à la finance\\[10pt]
+{\Large\textit{\textcolor{todo}{F21 : La force du dollar américain}}}\\[3pt]
+{\large\textit{\textcolor{todo}{Prévision de l'indice nominal large du dollar (DTWEXBGS)\\par Gradient Boosting}}}
+\vspace{4pt}
+\end{center}
+\noindent\rule{\textwidth}{0.6pt}
+
+\vspace{2.2cm}
+\noindent
+\begin{minipage}[b]{0.66\textwidth}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}ll@{}}
+Réalisé par & El Rhomri Lina\\
+Code Apogée & 22009744\\
+Groupe et filière & G2, S7 FIN\\
+Algorithme principal & \acompleter{numéro}, Gradient Boosting (régression)\\
+Enseignant(e) & Abderrahim Larhlimi\\
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.28\textwidth}
+\fbox{\includegraphics[width=\linewidth,height=4.6cm,keepaspectratio]{photo_etudiant.png}}
+\end{minipage}
+
+\vspace{1.2cm}
+\begin{center}
+\textbf{Dépôt GitHub :} \texttt{\url{https://github.com/Lina21220/22009744-El-Rhomri-Lina-G2-s7-Fin}}
+\end{center}
+
+\vfill
+\begin{center}
+\small Année universitaire 2026-2027\\[3pt]
+\footnotesize Remis le 24 novembre 2026
+\end{center}
+\end{titlepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%% RÉSUMÉ %%%%%%%%%%%%%%%%%%%%%%%%
+\pagenumbering{roman}
+\section*{Résumé}
+\addcontentsline{toc}{section}{Résumé}
+Ce rapport présente la démarche complète d'un projet de prévision de l'indice nominal large du dollar américain (\texttt{DTWEXBGS}, Réserve fédérale / FRED). La série quotidienne, observée entre janvier 2006 et novembre 2026, est transformée en problème de régression supervisée à partir de retards et de statistiques glissantes calculés \emph{uniquement sur le passé}. Un \texttt{HistGradientBoostingRegressor} est réglé par recherche sur grille avec une validation chronologique à quatre plis, puis évalué sur les 20\,\% d'observations les plus récentes. Il est comparé à trois références : la persistance, la régression linéaire et la prédiction moyenne.
+
+\textbf{Résultat principal.} Sur la période de test, la persistance (RMSE $=0{,}384$) et la régression linéaire (RMSE $=0{,}385$) surpassent nettement le Gradient Boosting (RMSE $=1{,}250$). L'analyse graphique montre que le Gradient Boosting plafonne autour de 124--125 lorsque l'indice dépasse les niveaux rencontrés à l'apprentissage, ce qui illustre une limite connue des méthodes à base d'arbres face à une série non stationnaire en niveau. Sur cette série et avec ce protocole, la meilleure prévision de la prochaine valeur reste donc, pour l'essentiel, la dernière valeur observée.
+
+\medskip
+\textbf{Mots-clés :} indice du dollar, prévision de séries temporelles, Gradient Boosting, validation chronologique, persistance.
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+%%%%%%%%%%%%%%%%%%%%%%%% 1. INTRODUCTION %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+
+\subsection{Contexte}
+Le dollar américain occupe une place centrale dans le système financier international. Sa valeur évolue sous l'effet de facteurs économiques, monétaires et financiers, et son suivi intéresse les acteurs des marchés comme les analystes macroéconomiques.
+
+\subsection{Problématique}
+Une série temporelle impose une contrainte particulière : les observations sont ordonnées dans le temps et l'information future ne doit jamais servir à prévoir le passé. La question posée est la suivante :
+
+\begin{quote}\itshape
+Dans quelle mesure les observations historiques de l'indice nominal large du dollar américain permettent-elles de prévoir sa prochaine valeur observée ?
+\end{quote}
+
+\subsection{Objectifs}
+\begin{itemize}
+  \item décrire la série et contrôler la qualité des données ;
+  \item construire des variables explicatives à partir du passé uniquement ;
+  \item respecter l'ordre chronologique pour la validation et le test ;
+  \item comparer le Gradient Boosting à des modèles de référence ;
+  \item interpréter les erreurs, les performances et les limites de l'approche.
+\end{itemize}
+
+\textbf{Périmètre.} L'étude porte sur l'indice \texttt{DTWEXBGS}. Il mesure la valeur nominale du dollar face à un ensemble de devises ; ce n'est ni une paire de change particulière, ni une recommandation d'investissement.
+
+%%%%%%%%%%%%%%%%%%%%%%%% 2. ÉTAT DE L'ART %%%%%%%%%%%%%%%%%%%%%%%%
+\section{État de l'art et positionnement}
+
+La prévision financière peut être traitée comme un problème de régression, la variable à prévoir étant numérique et continue. Les méthodes classiques, telles que la \emph{persistance} (la prochaine valeur est égale à la dernière valeur observée) ou la régression linéaire, constituent des références utiles : elles permettent de vérifier si un modèle plus complexe apporte réellement une amélioration.
+
+Les méthodes d'ensemble à base d'arbres, dont le Gradient Boosting, construisent des arbres de décision de manière séquentielle, chaque arbre cherchant à corriger les erreurs du modèle précédent. Elles représentent bien les relations non linéaires entre variables, mais elles prédisent par moyennes de valeurs d'apprentissage, ce qui a une conséquence importante pour une série en niveau (section~\ref{sec:discussion}).
+
+Pour une série temporelle, le protocole d'évaluation compte autant que l'algorithme : un découpage aléatoire mélangerait le passé et le futur. Ce travail utilise donc une validation chronologique (\texttt{TimeSeriesSplit}) et un test constitué des observations les plus récentes.
+
+\textbf{Positionnement.} L'analyse est volontairement \emph{univariée} : les variables explicatives sont construites uniquement à partir de l'historique de \texttt{DTWEXBGS}. La comparaison avec trois références permet de distinguer l'apport réel du modèle de la simple inertie de la série. Cette section décrit un positionnement méthodologique et ne reproduit aucun résultat chiffré d'un article scientifique particulier.
+
+%%%%%%%%%%%%%%%%%%%%%%%% 3. DONNÉES %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Données}
+
+\subsection{Source et description}
+\begin{itemize}
+  \item \textbf{Série :} \textit{Nominal Broad U.S. Dollar Index} (\texttt{DTWEXBGS}).
+  \item \textbf{Source :} Board of Governors of the Federal Reserve System, diffusée par FRED\footnote{\url{https://fred.stlouisfed.org/series/DTWEXBGS}}.
+  \item \textbf{Fréquence :} quotidienne, selon les jours d'observation publiés.
+  \item \textbf{Unité :} indice, base janvier 2006 $=100$.
+  \item \textbf{Variables brutes :} date d'observation et niveau de l'indice.
+\end{itemize}
+Faute de fichier local, la série a été téléchargée directement depuis FRED. Le jeu brut contient \textbf{5\,455 lignes} couvrant la période du \textbf{2 janvier 2006} au \textbf{27 novembre 2026}.
+
+\subsection{Contrôle de qualité}
+Le contrôle réalisé donne les résultats suivants :
+\begin{itemize}
+  \item types corrects (\texttt{datetime64} pour la date, \texttt{float64} pour l'indice) ;
+  \item aucune ligne dupliquée et aucune date dupliquée ;
+  \item \textbf{215 valeurs manquantes} de l'indice, soit \textbf{3,94\,\%} ; il reste \textbf{5\,240 observations valides}.
+\end{itemize}
+Les valeurs manquantes ne sont pas remplacées artificiellement : les lignes correspondantes sont écartées de la construction de la cible.
+
+\subsection{Exploration}
+La figure~\ref{fig:serie} montre l'évolution de l'indice : phases de hausse et de baisse de long terme, avec un niveau élevé en fin de période.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/cell13_1.png}
+\caption{Évolution de l'indice nominal large du dollar (DTWEXBGS).}
+\label{fig:serie}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Statistiques descriptives de l'indice (5\,240 observations).}
+\begin{tabular}{lr}
+\toprule
+Statistique & Valeur\\
+\midrule
+Moyenne & 106,59\\
+Écart-type & 12,38\\
+Minimum & 85,47\\
+1\textsuperscript{er} quartile & 93,81\\
+Médiane & 110,33\\
+3\textsuperscript{e} quartile & 117,36\\
+Maximum & 130,04\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/cell16_1.png}
+\caption{Distribution des niveaux de l'indice. Cette représentation ignore l'ordre chronologique.}
+\end{figure}
+
+La moyenne mobile sur 20 observations lisse les variations de court terme (figure~\ref{fig:mm}) et l'écart-type glissant décrit la dispersion récente des niveaux. Il ne s'agit pas d'une volatilité calculée sur des rendements.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/cell19_1.png}\\[4pt]
+\includegraphics[width=\linewidth]{figures/cell19_2.png}
+\caption{Moyenne mobile (20 observations) et écart-type glissant de l'indice.}
+\label{fig:mm}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%% 4. PRÉPARATION %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Préparation des données}
+
+\subsection{Valeurs extrêmes}
+La règle de l'écart interquartile a servi à repérer d'éventuelles valeurs atypiques : $Q_1=93{,}81$, $Q_3=117{,}36$, $\mathrm{IQR}=23{,}54$, soit des bornes indicatives de $[58{,}50\,;\,152{,}67]$. \textbf{Aucune observation} ne dépasse ces bornes. Dans une série financière, une valeur extrême peut correspondre à un mouvement réel ; elle serait donc signalée mais non supprimée automatiquement.
+
+\subsection{Construction des variables explicatives}
+La cible $y_t$ est le niveau de l'indice à la date $t$. Les prédicteurs ne dépendent que de $t-1$ et des dates antérieures :
+\begin{itemize}
+  \item \textbf{retards} : \texttt{lag\_1}, \texttt{lag\_2}, \texttt{lag\_3}, \texttt{lag\_5}, \texttt{lag\_10}, \texttt{lag\_20} ;
+  \item \textbf{moyennes glissantes} sur 5, 10 et 20 observations ;
+  \item \textbf{écarts-types glissants} sur 5, 10 et 20 observations.
+\end{itemize}
+Les statistiques glissantes sont calculées sur la série décalée d'une période, ce qui empêche la cible de figurer dans ses propres variables explicatives.
+
+\begin{lstlisting}
+passe = serie_valide.shift(1)
+for fenetre in [5, 10, 20]:
+    donnees[f"rolling_mean_{fenetre}"] = passe.rolling(fenetre).mean()
+    donnees[f"rolling_std_{fenetre}"]  = passe.rolling(fenetre).std()
+\end{lstlisting}
+
+Après suppression des lignes incomplètes, le jeu exploitable compte \textbf{5\,220 observations} et \textbf{12 prédicteurs}, du 30 janvier 2006 au 27 novembre 2026. Aucune normalisation n'est appliquée : elle est inutile pour les arbres et sans effet sur la régression linéaire en termes de prévision.
+
+%%%%%%%%%%%%%%%%%%%%%%%% 5. MÉTHODOLOGIE %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Algorithmes et protocole expérimental}
+
+\subsection{Gradient Boosting pour la régression}
+Le modèle principal est \texttt{HistGradientBoostingRegressor} (scikit-learn). Il construit une séquence d'arbres selon
+\[
+F_M(x)=F_0(x)+\eta\sum_{m=1}^{M}h_m(x),
+\]
+où $h_m$ est l'arbre ajouté à l'étape $m$, $M$ le nombre d'itérations et $\eta$ le taux d'apprentissage.
+
+\subsection{Modèles de référence}
+\begin{itemize}
+  \item \textbf{Persistance} : prévision $\hat y_t = y_{t-1}$ (\texttt{lag\_1}) ;
+  \item \textbf{Régression linéaire} sur les 12 variables ;
+  \item \textbf{Prédiction moyenne} : moyenne de la cible sur l'échantillon d'apprentissage.
+\end{itemize}
+
+\subsection{Découpage et validation}
+Les observations restent dans l'ordre chronologique. Les 80\,\% premières forment l'ensemble de développement, les 20\,\% dernières le test final, qui n'intervient ni dans le choix des variables ni dans le réglage.
+
+\begin{table}[H]
+\centering
+\caption{Découpage chronologique des données.}
+\begin{tabular}{lrll}
+\toprule
+Ensemble & Observations & Début & Fin\\
+\midrule
+Développement & 4\,176 & 30/01/2006 & 22/09/2022\\
+Test & 1\,044 & 23/09/2022 & 27/11/2026\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le réglage utilise \texttt{GridSearchCV} avec \texttt{TimeSeriesSplit} à 4 plis, la RMSE moyenne des plis servant de critère. Grille explorée : \texttt{learning\_rate} $\in\{0{,}03;\,0{,}1\}$, \texttt{max\_iter} $\in\{80;\,150\}$, \texttt{max\_leaf\_nodes} $\in\{7;\,15;\,31\}$, soit 12 combinaisons. La graine aléatoire est fixée à 42.
+
+\textbf{Métriques :} RMSE (principale), MAE et $R^2$.
+
+%%%%%%%%%%%%%%%%%%%%%%%% 6. RÉSULTATS %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Résultats}
+
+\subsection{Réglage du Gradient Boosting}
+La meilleure configuration est \texttt{learning\_rate}\,$=0{,}1$, \texttt{max\_iter}\,$=80$, \texttt{max\_leaf\_nodes}\,$=31$, avec une RMSE moyenne de validation de \textbf{1,630}. Sa RMSE d'apprentissage n'est que de \textbf{0,232} : l'écart important entre les deux signale que le modèle s'ajuste bien aux données vues mais généralise mal à des plis situés à des niveaux différents.
+
+\subsection{Évaluation finale sur le test}
+\begin{table}[H]
+\centering
+\caption{Performances sur la période de test (triées par RMSE croissante).}
+\begin{tabular}{lrrr}
+\toprule
+Modèle & RMSE & MAE & $R^2$\\
+\midrule
+Persistance & \textbf{0,3838} & \textbf{0,2861} & \textbf{0,9804}\\
+Régression linéaire & 0,3847 & 0,2871 & 0,9803\\
+Gradient Boosting & 1,2497 & 0,6969 & 0,7923\\
+Moyenne & 19,0455 & 18,8471 & $-47{,}2427$\\
+\bottomrule
+\end{tabular}
+\label{tab:perf}
+\end{table}
+
+La persistance obtient la plus faible RMSE. Le Gradient Boosting est environ 3,3 fois moins précis (gain de RMSE relatif à la persistance : $-225{,}6\,\%$). La prédiction moyenne est très mauvaise, ce qui s'explique par le fait que l'indice du test se situe bien au-dessus de la moyenne de la période d'apprentissage.
+
+\subsection{Comparaison visuelle}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/cell35_1.png}
+\caption{Valeurs réelles et prévisions sur la période de test.}
+\label{fig:prev}
+\end{figure}
+
+La persistance est quasiment superposée à la série réelle. Le Gradient Boosting suit bien l'indice lorsque celui-ci évolue dans la zone 117--124, mais il \textbf{décroche} en deux périodes : fin 2022 et surtout fin 2024 -- début 2025, où l'indice monte jusqu'à environ 130 alors que la prévision reste bloquée autour de 124--125.
+
+\subsection{Analyse des erreurs}
+\begin{table}[H]
+\centering
+\caption{Statistiques de l'erreur du Gradient Boosting (réel $-$ prévu) sur le test.}
+\begin{tabular}{lr}
+\toprule
+Statistique & Valeur\\
+\midrule
+Erreur moyenne & 0,424\\
+Écart-type & 1,176\\
+Minimum & $-1{,}714$\\
+Médiane & 0,099\\
+Maximum & 5,460\\
+Erreur absolue moyenne & 0,697\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le signe de l'erreur moyenne (positif) et le maximum de 5,46 contre un minimum de $-1{,}71$ montrent une erreur asymétrique : le modèle \emph{sous-estime} fortement les valeurs hautes. Les premières dates du test en sont un exemple : le 26/09/2022, l'indice vaut 128,45 pour une prévision de 124,10.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/cell38_1.png}
+\caption{Erreurs de prévision du Gradient Boosting sur le test.}
+\end{figure}
+
+\subsection{Importance des variables par permutation}
+\begin{table}[H]
+\centering
+\caption{Importance par permutation (dégradation de la RMSE, test, 5 répétitions).}
+\begin{tabular}{lrr}
+\toprule
+Variable & Importance moyenne & Écart-type\\
+\midrule
+\texttt{lag\_1} & 1,7943 & 0,0436\\
+\texttt{lag\_2} & 0,1109 & 0,0085\\
+\texttt{lag\_10} & 0,0561 & 0,0030\\
+\texttt{lag\_20} & 0,0561 & 0,0056\\
+\texttt{rolling\_mean\_5} & 0,0409 & 0,0028\\
+\texttt{rolling\_mean\_20} & 0,0353 & 0,0013\\
+\texttt{lag\_3} & 0,0299 & 0,0024\\
+\texttt{lag\_5} & 0,0230 & 0,0016\\
+\texttt{rolling\_std\_20} & 0,0210 & 0,0068\\
+\texttt{rolling\_mean\_10} & 0,0120 & 0,0011\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/cell40_1.png}
+\caption{Importance des dix premières variables (permutation).}
+\end{figure}
+
+\texttt{lag\_1} domine très nettement (1,79 contre 0,11 pour la variable suivante). Cette mesure décrit une contribution prédictive et non une relation causale.
+
+%%%%%%%%%%%%%%%%%%%%%%%% 7. DISCUSSION %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Le Gradient Boosting n'améliore pas la persistance.} La RMSE de la persistance (0,384) est environ trois fois inférieure à celle du Gradient Boosting (1,250). La régression linéaire, qui obtient presque exactement le même score, retrouve en réalité la même structure : une valeur très proche de \texttt{lag\_1}. L'importance écrasante de \texttt{lag\_1} dans le modèle d'arbres confirme que l'essentiel de l'information utile est la dernière valeur connue.
+
+\textbf{Une explication cohérente avec les graphiques.} Un arbre de régression prédit une moyenne de valeurs observées à l'apprentissage ; il ne peut donc pas produire de valeur au-delà de la plage qu'il a vue. Le graphique de la figure~\ref{fig:prev} est compatible avec cette limite : les périodes où l'indice dépasse environ 125 sont précisément celles où la prévision plafonne. Cette interprétation est une hypothèse déduite des courbes et de la nature des arbres ; elle n'a pas été testée par une expérience dédiée (par exemple en prévoyant la variation $y_t-y_{t-1}$).
+
+\textbf{Surapprentissage de niveau.} L'écart entre la RMSE d'apprentissage (0,23) et celle de validation (1,63) va dans le même sens : les relations apprises sont liées aux niveaux de l'échantillon de développement et se transposent mal à des niveaux nouveaux.
+
+\textbf{Réponse à la problématique.} L'historique de l'indice permet de prévoir très bien la valeur suivante en niveau ($R^2\approx0{,}98$), mais ce résultat vient de l'inertie de la série et non d'un apport du Gradient Boosting. Le modèle principal du sujet est ici battu par une référence triviale, ce qui est un résultat à part entière et non un échec de la démarche.
+
+%%%%%%%%%%%%%%%%%%%%%%%% 8. CONCLUSION %%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion et limites}
+
+Ce projet met en œuvre une démarche complète : exploration et contrôle qualité, construction de variables sans fuite d'information, validation chronologique, réglage par grille et comparaison sur un test final isolé. Le modèle de plus faible RMSE est la \textbf{persistance} (0,384), suivie de la régression linéaire (0,385) ; le Gradient Boosting (1,250) ne les égale pas sur la période testée.
+
+\textbf{Limites.}
+\begin{itemize}
+  \item prédicteurs issus uniquement de l'historique de l'indice ;
+  \item une seule période de test, dont les niveaux sortent en partie de la plage d'apprentissage ;
+  \item grille d'hyperparamètres restreinte (12 combinaisons) ;
+  \item l'indice large ne représente pas une paire de devises précise ;
+  \item la prévision du niveau n'est pas une stratégie d'investissement.
+\end{itemize}
+
+\textbf{Pistes d'amélioration.}
+\begin{itemize}
+  \item prévoir la \emph{variation} ou le rendement ($y_t-y_{t-1}$) plutôt que le niveau, afin de lever la limite d'extrapolation des arbres ;
+  \item ajouter des variables macroéconomiques et financières disponibles à la date de prévision ;
+  \item employer une validation glissante (\textit{walk-forward}) ;
+  \item comparer avec des modèles de séries temporelles dédiés (ARIMA, par exemple).
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%% RÉFÉRENCES %%%%%%%%%%%%%%%%%%%%%%%%
+\section*{Références}
+\addcontentsline{toc}{section}{Références}
+\begin{enumerate}[label={[\arabic*]}]
+  \item Federal Reserve Bank of St.\ Louis, FRED, \textit{Nominal Broad U.S. Dollar Index (DTWEXBGS)} : \url{https://fred.stlouisfed.org/series/DTWEXBGS}
+  \item Scikit-learn, documentation de \texttt{HistGradientBoostingRegressor} : \url{https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html}
+  \item Scikit-learn, documentation de \texttt{TimeSeriesSplit} : \url{https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html}
+  \item Support de TP fourni dans le cours, section consacrée au Gradient Boosting en régression.
+  \item Énoncé du contrôle continu --- Partie B, ENCG Settat, S7, 2026--2027.
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%% ANNEXES %%%%%%%%%%%%%%%%%%%%%%%%
+\appendix
+\section{Reproductibilité}
+\begin{enumerate}
+  \item placer \texttt{DTWEXBGS.csv} dans le dossier prévu, ou autoriser le téléchargement depuis FRED ;
+  \item exécuter les cellules du notebook dans l'ordre ;
+  \item vérifier les périodes, dimensions et résultats affichés ;
+  \item conserver le même fichier source pour comparer les exécutions.
+\end{enumerate}
+Environnement : Python, \texttt{pandas}, \texttt{numpy}, \texttt{matplotlib}, \texttt{scikit-learn} ; graine aléatoire 42. Les résultats principaux sont exportés dans \texttt{comparaison\_modeles\_force\_dollar.csv} et \texttt{importance\_variables\_force\_dollar.csv}.
+
+\section{Déclaration d'utilisation des outils d'IA}
+\acompleter{À adapter selon votre usage réel :} une assistance par IA a été utilisée pour aider à structurer le notebook, proposer des commentaires et améliorer la rédaction. L'étudiant(e) a vérifié les sources, exécuté le notebook et assume les choix méthodologiques et l'interprétation des résultats.
+
+\end{document}
